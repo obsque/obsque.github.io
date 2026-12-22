@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="ko">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>FFXIV 부 직업 랜덤 배정</title>
+	<link rel="stylesheet" href="../fun_rolls/job_icons.css">
+	<style>
+		:root { color-scheme: dark; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #10131b; color: #eef1f8; }
+		* { box-sizing: border-box; }
+		body { margin: 0; padding: 0 18px 32px; cursor: default; user-select: text; -webkit-user-select: text; caret-color: transparent; }
+		main { max-width: 1050px; margin: auto; }
+		.page-header { position: sticky; top: 0; z-index: 2; padding: 32px 0 1px; background: #10131b; }
+		h1 { margin: 0 0 8px; font-size: clamp(1.55rem, 4vw, 2.2rem); }
+		.intro { color: #aeb8ca; margin: 0 0 24px; }
+		.toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+		button { border: 0; border-radius: 8px; padding: 10px 16px; color: #fff; background: #5969db; font: inherit; font-weight: 700; cursor: pointer; }
+		button:hover { filter: brightness(1.12); }
+		button.secondary { background: #30394b; }
+		.draw-options { flex: 1 1 100%; margin: 0; padding: 8px 10px; border: 1px solid #30394b; border-radius: 8px; }
+		.draw-options legend { padding: 0 6px; color: #cbd4ff; font-weight: 700; }
+		.draw-option-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+		.draw-option-group { min-width: 0; margin: 0; padding: 10px; border: 1px solid #30394b; border-radius: 8px; background: #151a24; }
+		.draw-option-group h3, .draw-option-group legend { margin: 0 0 9px; padding: 0 6px; color: #cbd4ff; font-size: .9rem; font-weight: 700; }
+		.default-composition, .composition-label { margin: 0 0 8px; color: #aeb8ca; font-size: .82rem; }
+		.default-composition { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+		.default-composition-icons, .composition-icons { display: inline-flex; align-items: center; gap: 1px; margin-left: 5px; vertical-align: middle; }
+		.composition-icons { margin-left: 0; }
+		.composition-icons em, .default-composition-icons em { flex: 0 0 28px; }
+		.composition-options { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 8px; }
+		.composition-options label, .all-random, .effect-toggle { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+		.composition-options label { padding: 4px 7px; border: 1px solid #39445a; border-radius: 7px; background: #202635; }
+		.composition-options label:has(input:checked) { border-color: #7887ff; background: #303d78; }
+		.composition-options input:disabled { opacity: .55; }
+		.all-random { padding: 4px 7px; border: 1px solid #39445a; border-radius: 7px; color: #cbd4ff; font-weight: 700; }
+		.all-random:has(input:checked) { border-color: #7887ff; background: #303d78; }
+		.effect-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 4px 7px; border: 1px solid #39445a; border-radius: 7px; background: #202635; white-space: nowrap; cursor: pointer; }
+		.effect-toggle input { margin: 0; }
+		.critical-setting { display: grid; gap: 6px; }
+		.critical-heading { display: flex; justify-content: space-between; align-items: center; color: #eef1f8; font-size: .86rem; }
+		#critical-rate { width: 100%; margin: 0; accent-color: #7887ff; }
+		#critical-rate:disabled { opacity: .4; }
+		#critical-rate-value { color: #cbd4ff; font-variant-numeric: tabular-nums; }
+		.critical-help { margin: 0; color: #929db2; font-size: .76rem; line-height: 1.4; }
+		.max-duration-setting { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: #eef1f8; font-size: .86rem; }
+		.max-duration-toggle { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+		.max-duration-toggle input { margin: 0; }
+		.max-duration-setting input[type="number"] { width: 56px; padding: 5px 6px; border: 1px solid #49546b; border-radius: 6px; background: #10131b; color: #eef1f8; font: inherit; text-align: right; font-variant-numeric: tabular-nums; }
+		.max-duration-setting input[type="number"]:disabled { opacity: .4; }
+		.max-duration-help { margin: 4px 0 0; color: #929db2; font-size: .76rem; line-height: 1.4; }
+		@media (max-width: 620px) { .draw-option-groups { grid-template-columns: 1fr; } }
+		#results { position: relative; }
+		#results.is-drawing { min-height: 220px; }
+		.draw-progress { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 16px; border-radius: 10px; background: rgba(16, 19, 27, .38); backdrop-filter: blur(3px); }
+		.draw-progress[hidden] { display: none; }
+		.draw-progress-panel { display: flex; width: min(100%, 420px); align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid #49546b; border-radius: 10px; background: rgba(25, 30, 41, .96); box-shadow: 0 12px 36px rgba(0, 0, 0, .38); }
+		.draw-progress-panel.is-critical { animation: critical-flash .42s ease-out; }
+		.draw-progress-track { flex: 1; height: 8px; overflow: hidden; border-radius: 999px; background: #30394b; }
+		.draw-progress-fill { position: relative; width: 0; height: 100%; overflow: hidden; border-radius: inherit; background: linear-gradient(90deg, #5969db, #8a96ff); transition: width .05s linear; }
+		.draw-progress-fill::after { position: absolute; top: 0; bottom: 0; left: -35%; width: 30%; border-radius: inherit; background: rgba(255, 255, 255, .75); filter: blur(4px); content: ""; animation: progress-glint 1.3s linear infinite; }
+		.draw-progress-value { min-width: 3em; color: #cbd4ff; text-align: right; font-variant-numeric: tabular-nums; }
+		@keyframes progress-glint { to { left: 110%; } }
+		@keyframes critical-flash { 35% { border-color: #ff6b78; box-shadow: 0 0 18px rgba(255, 75, 96, .55); } }
+		@media (prefers-reduced-motion: reduce) {
+			.draw-progress-fill, .draw-progress-fill::after, .draw-progress-panel.is-critical { animation: none; transition: none; }
+		}
+		#results.is-drawing #results-content { filter: blur(3px); }
+		#message { min-height: 1.5em; color: #ffc978; margin: 0 0 12px; }
+		.table-wrap { overflow-x: auto; border: 1px solid #30394b; border-radius: 10px; }
+		.players { width: 100%; min-width: 900px; table-layout: auto; border-collapse: collapse; background: #191e29; }
+		.players .player-name-column { width: 110px; }
+		.players th:first-child { width: 110px; min-width: 110px; max-width: 110px; }
+		.players .all-column, .players th:nth-child(2), .players td:nth-child(2) { width: 56px; min-width: 56px; max-width: 56px; }
+		.players th, .players td { padding: 6px 8px; border-bottom: 1px solid #30394b; text-align: left; vertical-align: top; }
+		.players thead th { background: #222938; color: #cbd4ff; }
+		.players thead th:not(:first-child) { color: #aebaff; font-size: .82rem; font-weight: 600; }
+		.players thead th:nth-child(2), .players tbody td:nth-child(2) { text-align: center; vertical-align: middle; }
+		.players tbody th { color: #cbd4ff; white-space: nowrap; }
+		.player-name { display: block; width: 100%; min-width: 0; max-width: 100%; overflow: hidden; border-radius: 4px; cursor: pointer; text-overflow: ellipsis; transition: background-color .12s, color .12s; }
+		.player-name:hover { background: #30394b; color: #fff; }
+		.player-name:focus-visible { outline: 2px solid #aebaff; outline-offset: -2px; }
+		.player-name-input { width: 100%; min-width: 0; max-width: 100%; padding: 3px 5px; border: 1px solid #7887ff; border-radius: 4px; background: #10131b; color: #eef1f8; font: inherit; cursor: text; user-select: text; -webkit-user-select: text; caret-color: auto; }
+		.player-all-toggle { display: inline-flex; align-items: center; justify-content: center; width: 100%; cursor: pointer; }
+		.player-all-toggle span { display: inline-flex; min-width: 40px; height: 26px; align-items: center; justify-content: center; border: 1px solid #49546b; border-radius: 6px; background: #222938; color: #aeb8ca; font-size: .72rem; font-weight: 700; }
+		.player-all-toggle input:checked + span { border-color: #7887ff; background: #303d78; color: #eef1f8; }
+		.player-all-toggle input:indeterminate + span { border-style: dashed; border-color: #cbd4ff; background: #30394b; color: #eef1f8; }
+		.player-all-toggle input:focus-visible + span { outline: 2px solid #aebaff; outline-offset: 2px; }
+		.players tbody tr:last-child th, .players tbody tr:last-child td { border-bottom: 0; }
+		.role-cell { display: flex; align-items: center; gap: 5px; }
+		.role-control { display: flex; flex: 0 0 38px; flex-direction: column; align-items: center; gap: 1px; }
+		.role-toggle { position: relative; flex: 0 0 28px; display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; margin: 0; border-radius: 50%; }
+		.role-toggle em[data-job] { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; }
+		.role-toggle:hover em[data-job] { filter: brightness(1.2); }
+		.role-toggle input:not(:checked) + [data-job] { opacity: .35; filter: grayscale(1) brightness(.65); }
+		.role-toggle.is-partial em[data-job] { opacity: 1; filter: none; }
+		.role-toggle input:focus-visible + [data-job] { outline: 2px solid #aebaff; outline-offset: 2px; }
+		.role-selection-count { color: #aeb8ca; font-size: .62rem; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
+		.role-selection-count.is-partial { color: #ffc978; font-weight: 700; }
+		.jobs { display: grid; flex: 0 0 auto; gap: 2px; min-width: 0; }
+		label { cursor: pointer; }
+		.jobs label { position: relative; display: inline-flex; flex: 0 0 32px; width: 32px; height: 32px; align-items: center; justify-content: center; border: 0; border-radius: 0; background: transparent; }
+		.jobs label:hover { filter: brightness(1.18); }
+		.role-header { display: flex; min-height: 28px; align-items: center; justify-content: center; }
+		.role-header em[data-job] { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; }
+		.jobs [data-job] { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+		.jobs input:not(:checked) + [data-job] { opacity: .35; filter: grayscale(1) brightness(.65); }
+		.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+		.jobs input:focus-visible + [data-job] { outline: 2px solid #aebaff; outline-offset: 2px; }
+		input { accent-color: #7887ff; }
+		#results { margin-top: 24px; }
+		#results h2 { font-size: 1.2rem; }
+		.result-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 7px; }
+		.result-card { display: grid; grid-template-columns: 40px minmax(0, 1fr) max-content; align-items: center; gap: 8px; min-width: 0; padding: 7px 9px; border: 1px solid #39445a; border-radius: 8px; background: #191e29; }
+		.result-card:hover { border-color: #5969db; background: #202635; }
+		.result-role-badge { display: inline-flex; min-width: 38px; justify-content: center; padding: 3px 7px; border: 1px solid #49546b; border-radius: 6px; background: #30394b; color: #eef1f8; font-size: .82rem; font-weight: 700; }
+		.result-role-badge[data-role="MT"], .result-role-badge[data-role="ST"] { border-color: #5263b3; background: #303d78; }
+		.result-role-badge[data-role="MH"], .result-role-badge[data-role="SH"] { border-color: #4a8059; background: #294b36; }
+		.result-role-badge[data-role="Melee"] { border-color: #87504f; background: #573536; }
+		.result-role-badge[data-role="Range"] { border-color: #3a7885; background: #244b55; }
+		.result-role-badge[data-role="Caster"] { border-color: #6b5488; background: #443554; }
+		.result-job { display: flex; min-width: 0; align-items: center; gap: 6px; }
+		.result-job-icon { display: inline-flex; flex: 0 0 30px; align-items: center; }
+		.result-job-name, .result-player { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+		.result-player { color: #aeb8ca; font-size: .88rem; }
+		@media (max-width: 480px) {
+			body { padding: 0 12px 22px; }
+			.page-header { padding-top: 22px; }
+			.result-grid { grid-template-columns: 1fr; }
+			.result-card { grid-template-columns: 40px minmax(0, 1fr); grid-template-rows: auto auto; gap: 2px 8px; }
+			.result-role-badge { grid-row: 1 / span 2; }
+			.result-job { grid-column: 2; grid-row: 1; }
+			.result-player { grid-column: 2; grid-row: 2; }
+		}
+	</style>
+</head>
+<body>
+	<main>
+		<header class="page-header">
+			<h1>FFXIV 부 직업 랜덤 배정</h1>
+			<p class="intro">플레이어별 가능한 역할과 직업을 설정하고 추첨 옵션을 선택해 주세요. 플레이어 이름을 클릭해 변경할 수 있습니다.</p>
+			<div class="toolbar">
+				<button id="draw" type="button">무작위 배정</button>
+				<button id="all" class="secondary" type="button">전체 가능으로 설정</button>
+				<button id="clear" class="secondary" type="button">전체 해제</button>
+				<button id="reset" class="secondary" type="button">전체 초기화</button>
+				<fieldset class="draw-options">
+					<legend>추첨 옵션</legend>
+					<div class="draw-option-groups">
+						<section class="draw-option-group" aria-labelledby="composition-title">
+							<h3 id="composition-title">파티 구성</h3>
+							<p class="default-composition">기본 구성 <span class="default-composition-icons" id="default-composition-icons" aria-hidden="true"></span><strong class="visually-hidden">TTHH근근원마</strong></p>
+							<p class="composition-label">추가 비정규 구성 선택</p>
+							<div class="composition-options" id="composition-options"></div>
+							<label class="all-random"><input id="all-random" type="checkbox"> ALL RANDOM</label>
+						</section>
+						<fieldset class="draw-option-group" id="draw-effect-options">
+							<legend><label class="effect-toggle"><input id="draw-effect" type="checkbox" checked> 추첨 연출</label></legend>
+							<div class="effect-settings">
+								<div class="critical-setting">
+									<div class="critical-heading">
+										<label for="critical-rate">Critical Rate</label>
+										<output id="critical-rate-value" for="critical-rate">15%</output>
+									</div>
+									<input id="critical-rate" type="range" min="0" max="100" step="1" value="15" aria-describedby="critical-help">
+									<p class="critical-help" id="critical-help">높을수록 진행률이 더 자주 후퇴합니다.</p>
+								</div>
+								<div class="max-duration-setting">
+									<label class="max-duration-toggle" for="max-duration-enabled"><input id="max-duration-enabled" type="checkbox" checked> 시간제한</label>
+									<input id="max-duration" type="number" min="0" step="1" value="9" aria-label="시간 제한 초" aria-describedby="max-duration-help">
+									<span>초</span>
+								</div>
+								<p class="max-duration-help" id="max-duration-help">체크 해제 또는 0초는 무제한입니다.</p>
+							</div>
+						</fieldset>
+					</div>
+				</fieldset>
+			</div>
+
+		</header>
+		<p id="message" role="status" aria-live="polite"></p>
+		<div class="table-wrap">
+			<table class="players" id="players" aria-label="파티 멤버별 가능 역할 및 직업">
+				<colgroup><col class="player-name-column"><col class="all-column"><col span="5"></colgroup>
+			</table>
+		</div>
+		<section id="results" aria-live="polite">
+			<div class="draw-progress" id="draw-progress" hidden>
+				<div class="draw-progress-panel">
+					<span>배정 중</span>
+					<div class="draw-progress-track" role="progressbar" aria-label="배정 진행" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+						<div class="draw-progress-fill" id="draw-progress-fill"></div>
+					</div>
+					<span class="draw-progress-value" id="draw-progress-value">0%</span>
+				</div>
+			</div>
+			<div id="results-content"></div>
+		</section>
+	</main>
+	<script>
+		const roles = [
+			{ name: 'Tank', roleIconCode: '1_0', jobColumns: 2, jobs: ['나이트', '전사', '암흑기사', '건브레이커'], iconCodes: ['1_1', '1_2', '1_3', '1_4'] },
+			{ name: 'Healer', roleIconCode: '2_0', jobColumns: 2, jobs: ['백마도사', '학자', '점성술사', '현자'], iconCodes: ['2_1', '2_2', '2_3', '2_4'] },
+			{ name: 'Melee', roleIconCode: '3_1_0', jobColumns: 3, jobs: ['몽크', '용기사', '닌자', '사무라이', '리퍼', '바이퍼'], iconCodes: ['3_1_1', '3_1_2', '3_1_3', '3_1_4', '3_1_5', '3_1_6'] },
+			{ name: 'Range', roleIconCode: '3_2_0', jobColumns: 3, jobs: ['음유시인', '기공사', '무도가'], iconCodes: ['3_2_1', '3_2_2', '3_2_3'] },
+			{ name: 'Caster', roleIconCode: '3_3_0', jobColumns: 2, jobs: ['흑마도사', '소환사', '적마도사', '픽토맨서'], iconCodes: ['3_3_1', '3_3_2', '3_3_3', '3_3_4'] }
+		];
+		const defaultComposition = { label: '근근원마', dpsSlots: [2, 1, 1] };
+		const nonstandardCompositions = [
+			{ label: '근원마마', dpsSlots: [1, 1, 2] },
+			{ label: '근원원마', dpsSlots: [1, 2, 1] }
+		];
+		const allCompositions = [];
+		for (let melee = 0; melee <= 4; melee++) {
+			for (let range = 0; range <= 4 - melee; range++) {
+				const caster = 4 - melee - range;
+				const dpsSlots = [melee, range, caster];
+				const label = '근'.repeat(melee) + '원'.repeat(range) + '마'.repeat(caster);
+				allCompositions.push({ label, dpsSlots });
+			}
+		}
+		const compositionOptions = document.querySelector('#composition-options');
+		function createCompositionIcons(dpsSlots, includeBaseRoles) {
+			const icons = document.createElement('span');
+			icons.className = 'composition-icons';
+			icons.setAttribute('aria-hidden', 'true');
+			const roleCounts = includeBaseRoles ? [2, 2, ...dpsSlots] : dpsSlots;
+			const roleGroups = includeBaseRoles ? roles : roles.slice(2);
+			roleGroups.forEach((role, roleIndex) => {
+				for (let count = 0; count < roleCounts[roleIndex]; count++) {
+					const icon = document.createElement('em');
+					icon.dataset.job = role.roleIconCode;
+					icons.append(icon);
+				}
+			});
+			return icons;
+		}
+		document.querySelector('#default-composition-icons').append(createCompositionIcons(defaultComposition.dpsSlots, true));
+		nonstandardCompositions.forEach((composition, index) => {
+			const label = document.createElement('label');
+			const checkbox = document.createElement('input');
+			checkbox.type = 'checkbox';
+			checkbox.value = String(index);
+			checkbox.setAttribute('aria-label', `비정규 구성 ${composition.label}`);
+			const description = document.createElement('span');
+			description.className = 'visually-hidden';
+			description.textContent = composition.label;
+			label.append(checkbox, createCompositionIcons(composition.dpsSlots, false), description);
+			compositionOptions.append(label);
+		});
+		const allRandomCheckbox = document.querySelector('#all-random');
+		function syncRandomCompositionControls() {
+			compositionOptions.querySelectorAll('input').forEach(box => { box.disabled = allRandomCheckbox.checked; });
+		}
+		allRandomCheckbox.addEventListener('change', syncRandomCompositionControls);
+		const drawEffectCheckbox = document.querySelector('#draw-effect');
+		const drawEffectOptions = document.querySelector('#draw-effect-options');
+		const criticalRateInput = document.querySelector('#critical-rate');
+		const criticalRateValue = document.querySelector('#critical-rate-value');
+		const maxDurationEnabledCheckbox = document.querySelector('#max-duration-enabled');
+		const maxDurationInput = document.querySelector('#max-duration');
+		function syncProgressControls() {
+			const effectsEnabled = drawEffectCheckbox.checked;
+			drawEffectOptions.disabled = !effectsEnabled;
+			maxDurationInput.disabled = !maxDurationEnabledCheckbox.checked;
+		}
+		drawEffectCheckbox.addEventListener('change', syncProgressControls);
+		maxDurationEnabledCheckbox.addEventListener('change', syncProgressControls);
+		criticalRateInput.addEventListener('input', () => { criticalRateValue.value = `${criticalRateInput.value}%`; });
+		const players = document.querySelector('#players');
+		const playerNamesStorageKey = 'ffxiv-rolls2-player-names';
+		const defaultPlayerNames = () => Array.from({ length: 8 }, (_, index) => `플레이어 ${index + 1}`);
+		const message = document.querySelector('#message');
+		let playerNames = defaultPlayerNames();
+		try {
+			const storedNames = localStorage.getItem(playerNamesStorageKey);
+			if (storedNames !== null) {
+				let parsedNames;
+				let parsedSuccessfully = false;
+				try {
+					parsedNames = JSON.parse(storedNames);
+					parsedSuccessfully = true;
+				} catch (error) {
+					if (!(error instanceof SyntaxError)) throw error;
+					message.textContent = '저장된 플레이어 이름을 읽지 못했습니다. 전체 초기화로 복구해 주세요.';
+				}
+				if (parsedSuccessfully) {
+					if (Array.isArray(parsedNames) && parsedNames.length === 8 && parsedNames.every(name => typeof name === 'string')) {
+						const defaults = defaultPlayerNames();
+						playerNames = parsedNames.map((name, index) => name.trim() || defaults[index]);
+					} else {
+						message.textContent = '저장된 플레이어 이름 형식이 올바르지 않습니다. 전체 초기화로 복구해 주세요.';
+					}
+				}
+			}
+		} catch (error) {
+			if (!(error instanceof DOMException)) throw error;
+			message.textContent = '브라우저 저장소에 접근할 수 없어 저장된 이름을 불러오지 못했습니다.';
+		}
+
+		function savePlayerNames() {
+			try {
+				localStorage.setItem(playerNamesStorageKey, JSON.stringify(playerNames));
+				return true;
+			} catch (error) {
+				if (!(error instanceof DOMException)) throw error;
+				message.textContent = '플레이어 이름을 로컬 저장소에 저장하지 못했습니다.';
+				return false;
+			}
+		}
+
+		function updatePlayerName(personIndex, name) {
+			const nameElement = document.querySelector(`#players tbody .player-name[data-person="${personIndex}"]`);
+			nameElement.textContent = name;
+			const allToggle = document.querySelector(`.player-all-toggle input[data-person="${personIndex}"]`);
+			allToggle.setAttribute('aria-label', `${name} 전체 직업 선택 또는 해제`);
+			document.querySelectorAll(`.role-toggle input[data-person="${personIndex}"]`).forEach(box => {
+				box.setAttribute('aria-label', `${name} ${roles[Number(box.dataset.role)].name} 역할 전체 선택`);
+			});
+			document.querySelectorAll(`.jobs input[data-person="${personIndex}"]`).forEach(box => {
+				box.setAttribute('aria-label', `${name} ${box.value} 선택`);
+			});
+			document.querySelectorAll(`.result-player[data-person="${personIndex}"]`).forEach(player => {
+				player.textContent = name;
+			});
+		}
+
+		const head = document.createElement('thead');
+		const headerRow = document.createElement('tr');
+		const playerHeader = document.createElement('th');
+		playerHeader.scope = 'col';
+		playerHeader.textContent = '파티 멤버';
+		headerRow.append(playerHeader);
+		const allHeader = document.createElement('th');
+		allHeader.scope = 'col';
+		allHeader.textContent = '[ALL]';
+		allHeader.title = '플레이어별 전체 직업 선택';
+		headerRow.append(allHeader);
+		roles.forEach(role => {
+			const header = document.createElement('th');
+			header.scope = 'col';
+			header.setAttribute('aria-label', `${role.name} 역할 선택`);
+			const roleHeader = document.createElement('span');
+			roleHeader.className = 'role-header';
+			roleHeader.title = role.name;
+			const roleIcon = document.createElement('em');
+			roleIcon.dataset.job = role.roleIconCode;
+			roleIcon.setAttribute('aria-hidden', 'true');
+			const roleDescription = document.createElement('span');
+			roleDescription.className = 'visually-hidden';
+			roleDescription.textContent = role.name;
+			roleHeader.append(roleIcon, roleDescription);
+			header.append(roleHeader);
+			headerRow.append(header);
+		});
+		head.append(headerRow);
+		players.append(head);
+		const body = document.createElement('tbody');
+
+		for (let person = 1; person <= 8; person++) {
+			const row = document.createElement('tr');
+			const playerNameCell = document.createElement('th');
+			playerNameCell.scope = 'row';
+			const playerName = document.createElement('span');
+			playerName.className = 'player-name';
+			playerName.tabIndex = 0;
+			playerName.dataset.person = String(person - 1);
+			playerName.title = '클릭하거나 Enter를 눌러 이름 변경';
+			playerName.textContent = playerNames[person - 1];
+			playerNameCell.append(playerName);
+			const allCell = document.createElement('td');
+			const playerAllLabel = document.createElement('label');
+			playerAllLabel.className = 'player-all-toggle';
+			const playerAllCheckbox = document.createElement('input');
+			playerAllCheckbox.type = 'checkbox';
+			playerAllCheckbox.className = 'visually-hidden';
+			playerAllCheckbox.checked = true;
+			playerAllCheckbox.dataset.person = String(person - 1);
+			playerAllCheckbox.setAttribute('aria-label', `${playerNames[person - 1]} 전체 직업 선택 또는 해제`);
+			playerAllCheckbox.title = '이 플레이어의 모든 직업을 선택하거나 해제';
+			const allBadge = document.createElement('span');
+			allBadge.textContent = 'ALL';
+			allBadge.setAttribute('aria-hidden', 'true');
+			playerAllLabel.append(playerAllCheckbox, allBadge);
+			allCell.append(playerAllLabel);
+			playerAllCheckbox.addEventListener('change', () => setPlayerAll(person - 1, playerAllCheckbox.checked));
+			const editPlayerName = () => {
+				if (playerName.querySelector('input')) return;
+				const input = document.createElement('input');
+				input.className = 'player-name-input';
+				input.type = 'text';
+				input.maxLength = 40;
+				input.value = playerNames[person - 1];
+				const previousName = playerNames[person - 1];
+				input.setAttribute('aria-label', `플레이어 ${person} 새 이름`);
+				let finished = false;
+				const finish = save => {
+					if (finished) return;
+					finished = true;
+					const nextName = input.value.trim();
+					if (save && nextName) {
+						playerNames[person - 1] = nextName;
+						updatePlayerName(person - 1, nextName);
+						if (nextName !== previousName) savePlayerNames();
+					} else {
+						playerName.textContent = playerNames[person - 1];
+						if (save && !nextName) message.textContent = '플레이어 이름은 비워둘 수 없습니다.';
+					}
+				};
+				playerName.replaceChildren(input);
+				input.addEventListener('keydown', event => {
+					if (event.key === 'Enter') {
+						event.preventDefault();
+						finish(true);
+					} else if (event.key === 'Escape') {
+						finish(false);
+					}
+				});
+				input.addEventListener('blur', () => finish(true));
+				input.focus();
+				input.select();
+			};
+			playerName.addEventListener('click', editPlayerName);
+			playerName.addEventListener('keydown', event => {
+				if (event.target !== playerName) return;
+				if (event.key === 'Enter' || event.key === 'F2') {
+					event.preventDefault();
+					editPlayerName();
+				}
+			});
+			row.append(playerNameCell, allCell);
+			roles.forEach((role, roleIndex) => {
+				const cell = document.createElement('td');
+				const roleCell = document.createElement('div');
+				roleCell.className = 'role-cell';
+				const toggleLabel = document.createElement('label');
+				toggleLabel.className = 'role-toggle';
+				const roleBox = document.createElement('input');
+				roleBox.type = 'checkbox';
+				roleBox.className = 'visually-hidden';
+				roleBox.checked = true;
+				roleBox.dataset.person = String(person - 1);
+				roleBox.dataset.role = String(roleIndex);
+				roleBox.setAttribute('aria-label', `${playerNames[person - 1]} ${role.name} 역할 전체 선택`);
+				const roleIcon = document.createElement('em');
+				roleIcon.dataset.job = role.roleIconCode;
+				roleIcon.setAttribute('aria-hidden', 'true');
+				const roleDescription = document.createElement('span');
+				roleDescription.className = 'visually-hidden';
+				roleDescription.textContent = `${role.name} 전체`;
+				toggleLabel.title = `${role.name} 역할 전체 선택/해제`;
+				toggleLabel.append(roleBox, roleIcon, roleDescription);
+				const roleControl = document.createElement('div');
+				roleControl.className = 'role-control';
+				const roleSelectionCount = document.createElement('span');
+				roleSelectionCount.className = 'role-selection-count';
+				roleSelectionCount.dataset.person = String(person - 1);
+				roleSelectionCount.dataset.role = String(roleIndex);
+				roleSelectionCount.textContent = `${role.jobs.length}/${role.jobs.length}`;
+				roleSelectionCount.title = `${role.name} 선택 직업 수`;
+				roleControl.append(toggleLabel, roleSelectionCount);
+				const jobs = document.createElement('div');
+				jobs.className = 'jobs';
+				jobs.style.gridTemplateColumns = `repeat(${role.jobColumns}, 32px)`;
+				const jobBoxes = [];
+				role.jobs.forEach((job, jobIndex) => {
+					const label = document.createElement('label');
+					const checkbox = document.createElement('input');
+					checkbox.type = 'checkbox';
+					checkbox.className = 'visually-hidden';
+					checkbox.checked = true;
+					checkbox.dataset.person = String(person - 1);
+					checkbox.dataset.role = String(roleIndex);
+					checkbox.value = job;
+					checkbox.setAttribute('aria-label', `${playerNames[person - 1]} ${job} 선택`);
+					const icon = document.createElement('em');
+					icon.dataset.job = role.iconCodes[jobIndex];
+					icon.setAttribute('aria-hidden', 'true');
+					const jobName = document.createElement('span');
+					jobName.className = 'visually-hidden';
+					jobName.textContent = job;
+					label.append(checkbox, icon, jobName);
+					jobs.append(label);
+					jobBoxes.push(checkbox);
+					checkbox.addEventListener('change', () => {
+						const hasSelectedJobs = jobBoxes.some(box => box.checked);
+						roleBox.checked = jobBoxes.every(box => box.checked);
+						roleBox.indeterminate = hasSelectedJobs && !roleBox.checked;
+						toggleLabel.classList.toggle('is-partial', roleBox.indeterminate);
+						syncRoleSelectionCount(person - 1, roleIndex);
+						syncPlayerAllToggle(person - 1);
+					});
+				});
+				roleBox.addEventListener('change', () => {
+					jobBoxes.forEach(box => { box.checked = roleBox.checked; });
+					roleBox.indeterminate = false;
+					toggleLabel.classList.remove('is-partial');
+					syncRoleSelectionCount(person - 1, roleIndex);
+					syncPlayerAllToggle(person - 1);
+				});
+				roleCell.append(roleControl, jobs);
+				cell.append(roleCell);
+				row.append(cell);
+			});
+			body.append(row);
+		}
+		players.append(body);
+
+		function syncRoleSelectionCount(personIndex, roleIndex) {
+			const jobBoxes = [...document.querySelectorAll(`.jobs input[data-person="${personIndex}"][data-role="${roleIndex}"]`)];
+			const selectedCount = jobBoxes.filter(box => box.checked).length;
+			const count = document.querySelector(`.role-selection-count[data-person="${personIndex}"][data-role="${roleIndex}"]`);
+			count.textContent = `${selectedCount}/${jobBoxes.length}`;
+			count.classList.toggle('is-partial', selectedCount > 0 && selectedCount < jobBoxes.length);
+		}
+		function syncPlayerAllToggle(personIndex) {
+			const jobBoxes = [...document.querySelectorAll(`.jobs input[data-person="${personIndex}"]`)];
+			const selectedCount = jobBoxes.filter(box => box.checked).length;
+			const toggle = document.querySelector(`.player-all-toggle input[data-person="${personIndex}"]`);
+			toggle.checked = jobBoxes.length > 0 && selectedCount === jobBoxes.length;
+			toggle.indeterminate = selectedCount > 0 && selectedCount < jobBoxes.length;
+		}
+		function setPlayerAll(personIndex, checked) {
+			document.querySelectorAll(`.jobs input[data-person="${personIndex}"]`).forEach(box => { box.checked = checked; });
+			document.querySelectorAll(`.role-toggle input[data-person="${personIndex}"]`).forEach(box => {
+				box.checked = checked;
+				box.indeterminate = false;
+				box.parentElement.classList.remove('is-partial');
+			});
+			for (let roleIndex = 0; roleIndex < roles.length; roleIndex++) syncRoleSelectionCount(personIndex, roleIndex);
+			syncPlayerAllToggle(personIndex);
+		}
+		function setAll(checked) {
+			document.querySelectorAll('.jobs input').forEach(box => { box.checked = checked; });
+			document.querySelectorAll('.role-toggle').forEach(label => {
+				const box = label.querySelector('input');
+				box.checked = checked;
+				box.indeterminate = false;
+				label.classList.remove('is-partial');
+			});
+			for (let person = 0; person < 8; person++) syncPlayerAllToggle(person);
+			for (let person = 0; person < 8; person++) {
+				for (let roleIndex = 0; roleIndex < roles.length; roleIndex++) syncRoleSelectionCount(person, roleIndex);
+			}
+			document.querySelector('#message').textContent = '';
+		}
+		function resetAll() {
+			playerNames = defaultPlayerNames();
+			playerNames.forEach((name, index) => updatePlayerName(index, name));
+			setAll(true);
+			document.querySelectorAll('#composition-options input').forEach(box => { box.checked = false; });
+			allRandomCheckbox.checked = false;
+			syncRandomCompositionControls();
+			drawEffectCheckbox.checked = true;
+			criticalRateInput.value = '20';
+			criticalRateValue.value = '20%';
+			maxDurationEnabledCheckbox.checked = true;
+			maxDurationInput.value = '9';
+			syncProgressControls();
+			document.querySelector('#results-content').replaceChildren();
+			const saved = savePlayerNames();
+			if (saved) message.textContent = '전체 초기화했습니다.';
+		}
+		document.querySelector('#all').addEventListener('click', () => setAll(true));
+		document.querySelector('#clear').addEventListener('click', () => setAll(false));
+		document.querySelector('#reset').addEventListener('click', resetAll);
+
+		function shuffle(items) {
+			for (let i = items.length - 1; i > 0; i--) {
+				const j = Math.floor(Math.random() * (i + 1));
+				[items[i], items[j]] = [items[j], items[i]];
+			}
+			return items;
+		}
+
+		function buildCandidates() {
+			return roles.map((role, roleIndex) => ({
+				role,
+				roleIndex,
+				people: Array.from({ length: 8 }, (_, person) => ({
+					person,
+					jobs: [...document.querySelectorAll(`.jobs input[data-person="${person}"][data-role="${roleIndex}"]:checked`)].map(box => box.value)
+				})).filter(entry => entry.jobs.length)
+			}));
+		}
+
+		function createAssignment(composition, candidates) {
+			const dpsRoles = candidates.slice(2);
+			const fixedSlots = [
+				{ roleIndex: 0, position: 'MT' },
+				{ roleIndex: 0, position: 'ST' },
+				{ roleIndex: 1, position: 'MH', eligibleJobs: ['백마도사', '점성술사', '현자'] },
+				{ roleIndex: 1, position: 'SH', eligibleJobs: ['학자', '현자'] }
+			].map(slot => ({ ...slot, group: candidates[slot.roleIndex] }));
+			const slots = [
+				...fixedSlots,
+				...dpsRoles.flatMap((group, roleIndex) => Array.from({ length: composition.dpsSlots[roleIndex] }, () => ({
+					group,
+					position: group.role.name
+				})))
+			];
+			shuffle(slots);
+			const assigned = Array(8).fill(null);
+			const used = new Set();
+			function assign(index) {
+				if (index === slots.length) return true;
+				const slot = slots[index];
+				const options = shuffle(slot.group.people
+					.filter(entry => !used.has(entry.person))
+					.map(entry => ({
+						person: entry.person,
+						jobs: entry.jobs.filter(job => !slot.eligibleJobs || slot.eligibleJobs.includes(job))
+					}))
+					.filter(entry => entry.jobs.length));
+				for (const option of options) {
+					used.add(option.person);
+					const job = option.jobs[Math.floor(Math.random() * option.jobs.length)];
+					assigned[option.person] = {
+						role: slot.group.role.name,
+						position: slot.position,
+						job,
+						jobIconCode: slot.group.role.iconCodes[slot.group.role.jobs.indexOf(job)]
+					};
+					if (assign(index + 1)) return true;
+					assigned[option.person] = null;
+					used.delete(option.person);
+				}
+				return false;
+			}
+			return assign(0) ? assigned : null;
+		}
+
+		function renderResults(composition, assigned) {
+			const results = document.querySelector('#results-content');
+			const resultRoleOrder = ['MT', 'ST', 'MH', 'SH', 'Melee', 'Range', 'Caster'];
+			const orderedAssignments = assigned
+				.map((entry, person) => ({ entry, person }))
+				.sort((a, b) => resultRoleOrder.indexOf(a.entry.position) - resultRoleOrder.indexOf(b.entry.position) || a.person - b.person);
+			const heading = document.createElement('h2');
+			heading.textContent = `배정 결과 · TTHH${composition.label}`;
+			const resultGrid = document.createElement('div');
+			resultGrid.className = 'result-grid';
+			orderedAssignments.forEach(({ entry, person }) => {
+				const card = document.createElement('article');
+				card.className = 'result-card';
+				const roleBadge = document.createElement('span');
+				roleBadge.className = 'result-role-badge';
+				roleBadge.dataset.role = entry.position;
+				roleBadge.textContent = entry.position;
+
+				const job = document.createElement('span');
+				job.className = 'result-job';
+				const jobIcon = document.createElement('em');
+				jobIcon.className = 'result-job-icon';
+				jobIcon.dataset.job = entry.jobIconCode;
+				jobIcon.setAttribute('aria-hidden', 'true');
+				const jobName = document.createElement('span');
+				jobName.className = 'result-job-name';
+				jobName.textContent = entry.job;
+				job.append(jobIcon, jobName);
+
+				const player = document.createElement('span');
+				player.className = 'result-player';
+				player.dataset.person = String(person);
+				player.textContent = playerNames[person];
+				card.append(roleBadge, job, player);
+				resultGrid.append(card);
+			});
+			results.replaceChildren(heading, resultGrid);
+		}
+
+		function animateDraw(validAssignments, finalAssignment, candidates, showProgress, criticalRate, maxDuration) {
+			const minDuration = 2600;
+			const updateInterval = 100;
+			const progressContainer = document.querySelector('#draw-progress');
+			const progressBar = progressContainer.querySelector('[role="progressbar"]');
+			const progressFill = document.querySelector('#draw-progress-fill');
+			const progressValue = document.querySelector('#draw-progress-value');
+			const progressPanel = progressContainer.querySelector('.draw-progress-panel');
+			const results = document.querySelector('#results');
+			let startTime;
+			let lastUpdate = -updateInterval;
+			let progress = 0;
+			let lastProgressUpdate;
+
+			return new Promise(resolve => {
+				function frame(timestamp) {
+					if (startTime === undefined) startTime = timestamp;
+					const elapsed = timestamp - startTime;
+					if (lastProgressUpdate === undefined || timestamp - lastProgressUpdate >= 50) {
+						if (maxDuration > 0 && elapsed >= maxDuration) {
+							progress = 100;
+						} else if (Math.random() * 100 < criticalRate && progress > 18 && progress < 97) {
+							progress = Math.max(12, progress - (2 + Math.random() * 7));
+							if (showProgress) {
+								progressPanel.classList.remove('is-critical');
+								void progressPanel.offsetWidth;
+								progressPanel.classList.add('is-critical');
+							}
+						} else {
+							const stepRange = progress < 55 ? 2.8 : progress < 78 ? 1.7 : progress < 92 ? .75 : .28;
+							progress = Math.min(99, progress + .25 + Math.random() * stepRange);
+						}
+						lastProgressUpdate = timestamp;
+					}
+					if (showProgress) {
+						const percent = Math.round(progress);
+						progressFill.style.width = `${percent}%`;
+						progressBar.setAttribute('aria-valuenow', String(percent));
+						progressValue.textContent = `${percent}%`;
+					}
+
+					const reachedMaxDuration = maxDuration > 0 && elapsed >= maxDuration;
+					if (reachedMaxDuration || (elapsed >= minDuration && progress >= 99)) {
+						if (showProgress) {
+							progressFill.style.width = '100%';
+							progressBar.setAttribute('aria-valuenow', '100');
+							progressValue.textContent = '100%';
+						}
+						renderResults(finalAssignment.composition, finalAssignment.assigned);
+						results.setAttribute('aria-live', 'polite');
+						window.setTimeout(resolve, 300);
+						return;
+					}
+
+					if (elapsed - lastUpdate >= updateInterval) {
+						const preview = validAssignments[Math.floor(Math.random() * validAssignments.length)];
+						const assigned = createAssignment(preview.composition, candidates);
+						if (assigned) renderResults(preview.composition, assigned);
+						lastUpdate = elapsed;
+					}
+					window.requestAnimationFrame(frame);
+				}
+				window.requestAnimationFrame(frame);
+			});
+		}
+
+		const drawButton = document.querySelector('#draw');
+		const drawProgress = document.querySelector('#draw-progress');
+		let isDrawing = false;
+		function setDrawControlsDisabled(disabled) {
+			document.querySelectorAll('#all, #clear, #reset, #composition-options input, #all-random, #draw-effect, .player-all-toggle input, .role-toggle input, .jobs input')
+				.forEach(control => { control.disabled = disabled; });
+			drawEffectOptions.disabled = disabled || !drawEffectCheckbox.checked;
+			if (!disabled) syncProgressControls();
+		}
+		async function draw() {
+			if (isDrawing) return;
+			const showProgress = drawEffectCheckbox.checked;
+			const criticalRate = showProgress ? criticalRateInput.valueAsNumber : 0;
+			const maxDurationSeconds = showProgress && maxDurationEnabledCheckbox.checked ? maxDurationInput.valueAsNumber : 0;
+			if (showProgress && (!Number.isFinite(criticalRate) || criticalRate < 0 || criticalRate > 100)) {
+				message.textContent = 'Critical Rate는 0에서 100 사이의 숫자로 입력해 주세요.';
+				criticalRateInput.focus();
+				return;
+			}
+			if (showProgress && (!Number.isFinite(maxDurationSeconds) || maxDurationSeconds < 0)) {
+				message.textContent = 'Max Duration은 0 이상의 숫자로 입력해 주세요.';
+				maxDurationInput.focus();
+				return;
+			}
+			const selectedNonstandardCompositions = [...document.querySelectorAll('#composition-options input:checked')]
+				.map(box => nonstandardCompositions[Number(box.value)]);
+			const allowedCompositions = allRandomCheckbox.checked
+				? allCompositions
+				: [defaultComposition, ...selectedNonstandardCompositions];
+			const results = document.querySelector('#results-content');
+			const candidates = buildCandidates();
+			const validAssignments = allowedCompositions
+				.map(composition => ({ composition, assigned: createAssignment(composition, candidates) }))
+				.filter(result => result.assigned);
+			if (!validAssignments.length) {
+				results.innerHTML = '';
+				message.textContent = '선택한 조합으로 배정할 수 없습니다. 플레이어별 가능 역할/직업을 확인해 주세요.';
+				return;
+			}
+
+			const finalAssignment = validAssignments[Math.floor(Math.random() * validAssignments.length)];
+			if (!showProgress) {
+				message.textContent = '';
+				renderResults(finalAssignment.composition, finalAssignment.assigned);
+				return;
+			}
+			message.textContent = '';
+			isDrawing = true;
+			drawButton.disabled = true;
+			drawButton.textContent = '추첨 중...';
+			setDrawControlsDisabled(true);
+			drawProgress.hidden = !showProgress;
+			if (showProgress) document.querySelector('#results').classList.add('is-drawing');
+			const progressFill = document.querySelector('#draw-progress-fill');
+			const progressBar = drawProgress.querySelector('[role="progressbar"]');
+			const progressValue = document.querySelector('#draw-progress-value');
+			progressFill.style.width = '0%';
+			progressBar.setAttribute('aria-valuenow', '0');
+			progressValue.textContent = '0%';
+			results.setAttribute('aria-live', 'off');
+			try {
+				await animateDraw(validAssignments, finalAssignment, candidates, showProgress, criticalRate, maxDurationSeconds * 1000);
+			} finally {
+				isDrawing = false;
+				drawButton.disabled = false;
+				drawButton.textContent = '무작위 배정';
+				setDrawControlsDisabled(false);
+				syncProgressControls();
+				drawProgress.hidden = true;
+				document.querySelector('#results').classList.remove('is-drawing');
+				results.setAttribute('aria-live', 'polite');
+			}
+		}
+		drawButton.addEventListener('click', draw);
+	</script>
+</body>
+</html>
