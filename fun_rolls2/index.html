@@ -30,12 +30,14 @@
 		.composition-icons { margin-left: 0; }
 		.composition-icons em, .default-composition-icons em { flex: 0 0 28px; }
 		.composition-options { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 8px; }
-		.composition-options label, .all-random, .effect-toggle { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+		.party-options { display: flex; flex-wrap: wrap; gap: 8px; }
+		.composition-options label, .all-random, .party-option-toggle, .effect-toggle { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 		.composition-options label { padding: 4px 7px; border: 1px solid #39445a; border-radius: 7px; background: #202635; }
 		.composition-options label:has(input:checked) { border-color: #7887ff; background: #303d78; }
 		.composition-options input:disabled { opacity: .55; }
-		.all-random { padding: 4px 7px; border: 1px solid #39445a; border-radius: 7px; color: #cbd4ff; font-weight: 700; }
-		.all-random:has(input:checked) { border-color: #7887ff; background: #303d78; }
+		.all-random, .party-option-toggle { padding: 4px 7px; border: 1px solid #39445a; border-radius: 7px; color: #cbd4ff; font-weight: 700; }
+		.all-random:has(input:checked), .party-option-toggle:has(input:checked) { border-color: #7887ff; background: #303d78; }
+		.party-option-help { margin: 4px 0 0; color: #929db2; font-size: .76rem; line-height: 1.4; }
 		.effect-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 4px 7px; border: 1px solid #39445a; border-radius: 7px; background: #202635; white-space: nowrap; cursor: pointer; }
 		.effect-toggle input { margin: 0; }
 		.critical-setting { display: grid; gap: 6px; }
@@ -153,7 +155,11 @@
 							<p class="default-composition">기본 구성 <span class="default-composition-icons" id="default-composition-icons" aria-hidden="true"></span><strong class="visually-hidden">TTHH근근원마</strong></p>
 							<p class="composition-label">추가 비정규 구성 선택</p>
 							<div class="composition-options" id="composition-options"></div>
-							<label class="all-random"><input id="all-random" type="checkbox"> ALL RANDOM</label>
+							<div class="party-options">
+								<label class="all-random"><input id="all-random" type="checkbox"> ALL RANDOM</label>
+								<label class="party-option-toggle"><input id="allow-duplicate-jobs" type="checkbox" aria-describedby="duplicate-jobs-help"> 겹직 허용</label>
+							</div>
+							<p class="party-option-help" id="duplicate-jobs-help">체크하지 않으면 같은 직업은 한 번만 배정됩니다.</p>
 						</section>
 						<fieldset class="draw-option-group" id="draw-effect-options">
 							<legend><label class="effect-toggle"><input id="draw-effect" type="checkbox" checked> 추첨 연출</label></legend>
@@ -250,6 +256,7 @@
 			compositionOptions.append(label);
 		});
 		const allRandomCheckbox = document.querySelector('#all-random');
+		const allowDuplicateJobsCheckbox = document.querySelector('#allow-duplicate-jobs');
 		function syncRandomCompositionControls() {
 			compositionOptions.querySelectorAll('input').forEach(box => { box.disabled = allRandomCheckbox.checked; });
 		}
@@ -551,6 +558,7 @@
 			setAll(true);
 			document.querySelectorAll('#composition-options input').forEach(box => { box.checked = false; });
 			allRandomCheckbox.checked = false;
+			allowDuplicateJobsCheckbox.checked = false;
 			syncRandomCompositionControls();
 			drawEffectCheckbox.checked = true;
 			criticalRateInput.value = '20';
@@ -585,7 +593,7 @@
 			}));
 		}
 
-		function createAssignment(composition, candidates) {
+		function createAssignment(composition, candidates, allowDuplicateJobs) {
 			const dpsRoles = candidates.slice(2);
 			const fixedSlots = [
 				{ roleIndex: 0, position: 'MT' },
@@ -603,6 +611,7 @@
 			shuffle(slots);
 			const assigned = Array(8).fill(null);
 			const used = new Set();
+			const usedJobs = new Set();
 			function assign(index) {
 				if (index === slots.length) return true;
 				const slot = slots[index];
@@ -610,12 +619,15 @@
 					.filter(entry => !used.has(entry.person))
 					.map(entry => ({
 						person: entry.person,
-						jobs: entry.jobs.filter(job => !slot.eligibleJobs || slot.eligibleJobs.includes(job))
+						jobs: entry.jobs.filter(job =>
+							(!slot.eligibleJobs || slot.eligibleJobs.includes(job)) &&
+							(allowDuplicateJobs || !usedJobs.has(job)))
 					}))
 					.filter(entry => entry.jobs.length));
 				for (const option of options) {
 					used.add(option.person);
 					const job = option.jobs[Math.floor(Math.random() * option.jobs.length)];
+					if (!allowDuplicateJobs) usedJobs.add(job);
 					assigned[option.person] = {
 						role: slot.group.role.name,
 						position: slot.position,
@@ -625,6 +637,7 @@
 					if (assign(index + 1)) return true;
 					assigned[option.person] = null;
 					used.delete(option.person);
+					if (!allowDuplicateJobs) usedJobs.delete(job);
 				}
 				return false;
 			}
@@ -670,7 +683,7 @@
 			results.replaceChildren(heading, resultGrid);
 		}
 
-		function animateDraw(validAssignments, finalAssignment, candidates, showProgress, criticalRate, maxDuration) {
+		function animateDraw(validAssignments, finalAssignment, candidates, allowDuplicateJobs, showProgress, criticalRate, maxDuration) {
 			const minDuration = 2600;
 			const updateInterval = 100;
 			const progressContainer = document.querySelector('#draw-progress');
@@ -726,7 +739,7 @@
 
 					if (elapsed - lastUpdate >= updateInterval) {
 						const preview = validAssignments[Math.floor(Math.random() * validAssignments.length)];
-						const assigned = createAssignment(preview.composition, candidates);
+						const assigned = createAssignment(preview.composition, candidates, allowDuplicateJobs);
 						if (assigned) renderResults(preview.composition, assigned);
 						lastUpdate = elapsed;
 					}
@@ -740,7 +753,7 @@
 		const drawProgress = document.querySelector('#draw-progress');
 		let isDrawing = false;
 		function setDrawControlsDisabled(disabled) {
-			document.querySelectorAll('#all, #clear, #reset, #composition-options input, #all-random, #draw-effect, .player-all-toggle input, .role-toggle input, .jobs input')
+			document.querySelectorAll('#all, #clear, #reset, #composition-options input, #all-random, #allow-duplicate-jobs, #draw-effect, .player-all-toggle input, .role-toggle input, .jobs input')
 				.forEach(control => { control.disabled = disabled; });
 			drawEffectOptions.disabled = disabled || !drawEffectCheckbox.checked;
 			if (!disabled) syncProgressControls();
@@ -749,6 +762,7 @@
 			if (isDrawing) return;
 			const showProgress = drawEffectCheckbox.checked;
 			const criticalRate = showProgress ? criticalRateInput.valueAsNumber : 0;
+			const allowDuplicateJobs = allowDuplicateJobsCheckbox.checked;
 			const maxDurationSeconds = showProgress && maxDurationEnabledCheckbox.checked ? maxDurationInput.valueAsNumber : 0;
 			if (showProgress && (!Number.isFinite(criticalRate) || criticalRate < 0 || criticalRate > 100)) {
 				message.textContent = 'Critical Rate는 0에서 100 사이의 숫자로 입력해 주세요.';
@@ -768,7 +782,7 @@
 			const results = document.querySelector('#results-content');
 			const candidates = buildCandidates();
 			const validAssignments = allowedCompositions
-				.map(composition => ({ composition, assigned: createAssignment(composition, candidates) }))
+				.map(composition => ({ composition, assigned: createAssignment(composition, candidates, allowDuplicateJobs) }))
 				.filter(result => result.assigned);
 			if (!validAssignments.length) {
 				results.innerHTML = '';
@@ -797,7 +811,7 @@
 			progressValue.textContent = '0%';
 			results.setAttribute('aria-live', 'off');
 			try {
-				await animateDraw(validAssignments, finalAssignment, candidates, showProgress, criticalRate, maxDurationSeconds * 1000);
+				await animateDraw(validAssignments, finalAssignment, candidates, allowDuplicateJobs, showProgress, criticalRate, maxDurationSeconds * 1000);
 			} finally {
 				isDrawing = false;
 				drawButton.disabled = false;
