@@ -5,6 +5,7 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>FFXIV 부 직업 랜덤 배정</title>
 	<link rel="stylesheet" href="../fun_rolls/job_icons.css">
+	<script src="../fun_rolls/title.js" defer></script>
 	<style>
 		:root { color-scheme: dark; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #10131b; color: #eef1f8; }
 		* { box-sizing: border-box; }
@@ -12,6 +13,7 @@
 		main { max-width: 1050px; margin: auto; }
 		.page-header { position: sticky; top: 0; z-index: 2; padding: 32px 0 1px; background: #10131b; }
 		h1 { margin: 0 0 8px; font-size: clamp(1.55rem, 4vw, 2.2rem); }
+		.page-header h1 span { text-shadow: #FDA 0 0 5px; }
 		.intro { color: #aeb8ca; margin: 0 0 24px; }
 		.toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
 		button { border: 0; border-radius: 8px; padding: 10px 16px; color: #fff; background: #5969db; font: inherit; font-weight: 700; cursor: pointer; }
@@ -135,8 +137,8 @@
 </head>
 <body>
 	<main>
-		<header class="page-header">
-			<h1>FFXIV 부 직업 랜덤 배정</h1>
+		<header class="page-header" id="main">
+			<h1 aria-label="천하제일 부직 추첨대회">FFXIV 부 직업 랜덤 배정</h1>
 			<p class="intro">플레이어별 가능한 역할과 직업을 설정하고 추첨 옵션을 선택해 주세요. 플레이어 이름을 클릭해 변경할 수 있습니다.</p>
 			<div class="toolbar">
 				<button id="draw" type="button">무작위 배정</button>
