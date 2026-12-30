@@ -25,7 +25,7 @@
       background:radial-gradient(circle at top,#1b3049 0,var(--bg) 62%);
       color:var(--text);
       font-family:"Segoe UI",system-ui,sans-serif;
-      user-select: text; -webkit-user-select: text;
+      user-select: none; -webkit-user-select: none;
     }
     button, input { font:inherit; }
     button {
@@ -86,7 +86,7 @@
     }
     .party-head {
       display:grid;
-      grid-template-columns:38px minmax(120px,1fr) 54px 116px;
+      grid-template-columns:38px minmax(0px,1fr) 54px 116px;
       height:32px;
       align-items:center;
       padding:0 8px;
@@ -142,7 +142,7 @@
     .marker-slot img { width:30px; height:30px; object-fit:contain; }
     .status-icons {
       width:116px;
-      height:38px;
+      height:44px;
       display:flex;
       align-items:center;
       gap:2px;
@@ -156,22 +156,27 @@
       object-fit:contain;
     }
     .stack-icon { position:relative; width:29px; height:29px; }
+    .stack-icon.increased { filter:drop-shadow(0 0 4px #6edb98); }
+    .stack-status { position:relative; width:29px; height:29px; flex:none; display:grid; place-items:center; }
     .stack-count {
       position:absolute;
       /* top:-1px; */
       right:5px;
-      color:#fff3c4;
-      font-size:11px;
+      /* color:#fff3c4; */
+      font-size:12px;
       /* font-weight:950; */
       text-shadow:-1px -1px 1px #3a1800,1px -1px 1px #3a1800,-1px 1px 1px #3a1800,1px 1px 1px #3a1800;
     }
     .row-result {
       position:absolute;
-      right:112px;
-      bottom:-1px;
+      top:100%;
+      left:50%;
+      transform:translateX(-50%);
       display:none;
       font-size:9px;
-      background:rgba(12,18,27,.9);
+      line-height:1;
+      white-space:nowrap;
+      z-index:1;
     }
     .party-row.correct .row-result { display:block; color:var(--good); }
     .party-row.wrong .row-result { display:block; color:var(--bad); }
@@ -227,6 +232,7 @@
     }
     .hud-actions button { height:32px; }
     .hud-actions .complete { background:#247342; border-color:#67bd7e; }
+    .hud-actions .edit { background:#765b18; border-color:#e0ba57; }
     .hud-actions .previous { grid-column:1; grid-row:2; }
     .hud-actions .next { grid-column:2; grid-row:2; background:#1f5c7a; border-color:#60b2d7; }
     @media(max-width:900px) {
@@ -278,7 +284,7 @@
         <div class="hud-grid" id="hudGrid"></div>
         <div class="hud-actions">
           <button id="clearBtn" type="button">취소</button>
-          <button id="completeBtn" class="complete" type="button">완료</button>
+          <button id="completeBtn" class="complete" type="button" title="배정을 완료하거나 완료된 배정을 수정합니다">완료</button>
           <button id="previousBtn" class="previous" type="button" hidden>이전</button>
           <button id="nextBtn" class="next" type="button">다음</button>
         </div>
@@ -353,7 +359,8 @@
 
   function makeOmega1(playersAfterSigma){
     const playerIds=Object.keys(playersAfterSigma).map(Number);
-    const dicePlayers=shuffle(playerIds.filter(player=>playersAfterSigma[player].dynamis===2));
+    // const dicePlayers=shuffle(playerIds.filter(player=>playersAfterSigma[player].dynamis===2));
+    const dicePlayers=shuffle(playerIds.filter(player=>playersAfterSigma[player]));
     const dice1=dicePlayers.slice(0,2);
     const dice2=dicePlayers.slice(2,4);
     const players={};
@@ -469,6 +476,15 @@
     render();
   }
 
+  function invalidateDownstream(){
+    for(let i=currentPhase+1;i<phases.length;i++){
+      const downstream=phases[i].id;
+      delete answers[downstream];
+      phaseOrigin[downstream]=null;
+      resetPhaseState(downstream);
+    }
+  }
+
   function rerollCurrentPhase(keepDynamis){
     const phase=phases[currentPhase].id;
     const players=answers[phase].players;
@@ -487,12 +503,7 @@
     }
 
     resetPhaseState(phase);
-    for(let i=currentPhase+1;i<phases.length;i++){
-      const downstream=phases[i].id;
-      delete answers[downstream];
-      phaseOrigin[downstream]=null;
-      resetPhaseState(downstream);
-    }
+    invalidateDownstream();
     render();
     document.getElementById("status").textContent=keepDynamis
       ?"Dynamis 유지 · 현재 페이즈 기믹을 재배정했습니다"
@@ -572,6 +583,7 @@
     const displayedPlayers=stackAfter[phase]||pattern;
     document.getElementById("partyList").innerHTML=names.map((name,i)=>{
       const status=displayedPlayers[i];
+      const stackIncreased=!!stackAfter[phase]&&status.dynamis>pattern[i].dynamis;
       const userMarker=markerFor(i,selection);
       let answerMarker=null;
       if(answer){
@@ -587,7 +599,7 @@
           : !userMarker&&!answerMarker;
         const ok=phaseCorrect||matchesGenerated;
         rowClass=ok?"correct":"wrong";
-        result=ok?"일치":"틀림";
+        result=ok?"OK":"FAIL";
       }
       return `
         <div class="party-row ${rowClass} ${i===0?"self":""}" data-player="${i}">
@@ -595,12 +607,14 @@
           <div class="player-name"><input value="${name} - ${roles[i].code}" aria-label="${name} - ${roles[i].code}"></div>
           <div class="marker-slot ${userMarker?"assigned":""}">${userMarker?`<img src="${userMarker.icon}" alt="">`:"-"}</div>
           <div class="status-icons">
-            ${status.dynamis>0?`<span class="stack-icon"><img class="status-icon" src="${icons.dynamis}" alt="Dynamis ${status.dynamis}">${status.dynamis>1?`<b class="stack-count">${status.dynamis}</b>`:""}</span>`:""}
+            ${status.dynamis>0||result?`<span class="stack-status">
+              ${status.dynamis>0?`<span class="stack-icon ${stackIncreased?"increased":""}" ${stackIncreased?'title="Dynamis stack increased"':""}><img class="status-icon" src="${icons.dynamis}" alt="Dynamis ${status.dynamis}">${status.dynamis>1?`<b class="stack-count">${status.dynamis}</b>`:""}</span>`:""}
+              ${result?`<span class="row-result">${result}</span>`:""}
+            </span>`:""}
             ${status.dice1?`<img class="status-icon" src="${icons.dice1}" alt="주사위1">`:""}
             ${status.dice2?`<img class="status-icon" src="${icons.dice2}" alt="주사위2">`:""}
             ${status.distance?`<img class="status-icon" src="${icons[status.distance]}" alt="${status.distance==="near"?"근거리":"원거리"}">`:""}
           </div>
-          <div class="row-result">${result}</div>
         </div>`;
     }).join("");
   }
@@ -635,8 +649,12 @@
         }).join("")}
       </div>`).join("");
     document.querySelectorAll(".hud-button").forEach(button=>button.onclick=()=>assign(button.dataset.kind,Number(button.dataset.player)));
-    document.getElementById("clearBtn").disabled=!!passed[phase];
-    document.getElementById("completeBtn").disabled=!!passed[phase];
+    const completed=!!passed[phase];
+    document.getElementById("clearBtn").disabled=completed;
+    const completeButton=document.getElementById("completeBtn");
+    completeButton.textContent=completed?"다시":"완료";
+    completeButton.classList.toggle("complete",!completed);
+    completeButton.classList.toggle("edit",completed);
   }
 
   function assign(kind,player){
@@ -713,6 +731,22 @@
     document.getElementById("status").textContent=ok?"정답입니다":"틀렸습니다";
   }
 
+  function completeOrEdit(){
+    const phase=phases[currentPhase].id;
+    if(!passed[phase]){
+      check();
+      return;
+    }
+
+    passed[phase]=false;
+    checked[phase]=false;
+    lockedRows[phase]=[];
+    delete stackAfter[phase];
+    invalidateDownstream();
+    render();
+    document.getElementById("status").textContent="배정을 수정할 수 있습니다";
+  }
+
   function advance(){
     const currentId=phases[currentPhase].id;
     const nextPhase=currentPhase+1;
@@ -757,7 +791,7 @@
     lockedRows[phase]=[];
     render();
   };
-  document.getElementById("completeBtn").onclick=check;
+  document.getElementById("completeBtn").onclick=completeOrEdit;
   document.getElementById("previousBtn").onclick=goPrevious;
   document.getElementById("nextBtn").onclick=advance;
 
