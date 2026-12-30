@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TOP P5 징맨 연습장</title>
+  <link rel="stylesheet" href="../fun_rolls/job_icons.css">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg:#101a29;
+      --panel:#1c2c42;
+      --line:#40536b;
+      --text:#edf5ff;
+      --muted:#b2c5da;
+      --cyan:#48bce8;
+      --good:#58c778;
+      --bad:#ef6672;
+      --gold:#edc36a;
+    }
+    * { box-sizing:border-box; }
+    body {
+      margin:0;
+      min-height:100vh;
+      background:radial-gradient(circle at top,#1b3049 0,var(--bg) 62%);
+      color:var(--text);
+      font-family:"Segoe UI",system-ui,sans-serif;
+      user-select: text; -webkit-user-select: text;
+    }
+    button, input { font:inherit; }
+    button {
+      border:1px solid var(--line);
+      border-radius:5px;
+      background:#263449;
+      color:var(--text);
+      cursor:pointer;
+    }
+    button:hover:not(:disabled) { border-color:var(--cyan); filter:brightness(1.08); }
+    button:disabled { cursor:not-allowed; opacity:.35; }
+    button:focus-visible { outline:2px solid #ffe08a; outline-offset:2px; }
+    header {
+      min-height:66px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      padding:8px 16px;
+      border-bottom:1px solid var(--line);
+      background:rgba(8,13,20,.55);
+    }
+    h1 { margin:0; font-size:18px; }
+    .sub { margin-top:2px; color:var(--muted); font-size:11px; }
+    .reset {
+      height:34px;
+      padding:0 12px;
+      background:#702b35;
+      border-color:#b95d68;
+    }
+    .wrap { max-width:1240px; margin:auto; padding:16px 24px; }
+    .toolbar { display:flex; align-items:center; gap:9px; margin:12px 0 14px; }
+    .toolbar button { min-height:36px; padding:0 12px; }
+    .toolbar .primary { background:#14617a; border-color:#4fc3e5; }
+    .toolbar .reroll-all { background:#293e57; }
+    .toolbar-label { color:var(--muted); font-size:12px; white-space:nowrap; }
+    #status { margin-left:auto; align-self:center; color:var(--muted); font-size:12px; }
+    .progress { display:grid; grid-template-columns:repeat(3,minmax(170px,220px)); gap:8px; margin-bottom:14px; }
+    .phase-tab { min-height:52px; text-align:left; padding:7px 11px; background:#273950; }
+    .phase-tab b { display:block; }
+    .phase-tab span { display:block; margin-top:3px; color:var(--muted); font-size:10px; }
+    .phase-tab.active { border-color:var(--cyan); background:#164b66; box-shadow:inset 0 0 0 1px #48bce855; }
+    .phase-tab.done:not(.active) { border-color:var(--good); }
+
+    .practice {
+      display:grid;
+      grid-template-columns:minmax(570px,1fr) 276px;
+      width:100%;
+      min-height:458px;
+      border:1px solid var(--line);
+      border-radius:7px;
+      background:rgba(12,18,27,.92);
+      overflow:hidden;
+      box-shadow:0 12px 36px #0003;
+    }
+    .party {
+      min-width:0;
+      border-right:1px solid var(--line);
+    }
+    .party-head {
+      display:grid;
+      grid-template-columns:38px minmax(120px,1fr) 54px 116px;
+      height:32px;
+      align-items:center;
+      padding:0 8px;
+      background:#142339;
+      border-bottom:1px solid var(--line);
+      color:var(--muted);
+      font-size:11px;
+    }
+    .party-head span:nth-child(3) { text-align:center; }
+    .party-row {
+      min-height:48px;
+      display:grid;
+      grid-template-columns:38px minmax(120px,1fr) 54px 116px;
+      align-items:center;
+      border-bottom:1px solid #405067;
+      border-left:2px solid transparent;
+      border-right:1px solid transparent;
+      background:linear-gradient(90deg,#233349,#1b293c);
+      padding:0 8px;
+    }
+    .party-row:last-child { border-bottom:0; }
+    .party-row.correct { border-left-color:var(--good); border-right-color:var(--good); }
+    .party-row.wrong { border-left-color:var(--bad); border-right-color:var(--bad); }
+    .party-row.self { box-shadow:inset 3px 0 #6ecbff; }
+    .party-row.self .party-role-icon { filter:drop-shadow(0 0 4px #6ecbff); }
+    .player-name input {
+      width:100%;
+      height:20px;
+      border:0;
+      border-bottom:1px solid transparent;
+      background:transparent;
+      color:var(--text);
+      padding:0 3px;
+      font-size:12px;
+      font-weight:700;
+    }
+    .player-name input:focus { outline:none; border-bottom-color:var(--cyan); }
+    .party-role-icon { width:32px; height:32px; display:inline-flex; flex:none; align-items:center; justify-content:center; }
+    .party-role-icon::before { width:28px; height:28px; margin:0; }
+    .marker-slot {
+      width:42px;
+      height:38px;
+      justify-self:center;
+      display:grid;
+      place-items:center;
+      border:1px dashed #59677d;
+      border-radius:4px;
+      background:#0d1421;
+      color:#718096;
+      font-size:9px;
+    }
+    .marker-slot.assigned { border-style:solid; }
+    .marker-slot img { width:30px; height:30px; object-fit:contain; }
+    .status-icons {
+      width:116px;
+      height:38px;
+      display:flex;
+      align-items:center;
+      gap:2px;
+    }
+    .status-icon {
+      width:29px;
+      height:29px;
+      border:1px solid #526178;
+      border-radius:4px;
+      background:#0b1220;
+      object-fit:contain;
+    }
+    .stack-icon { position:relative; width:29px; height:29px; }
+    .stack-count {
+      position:absolute;
+      /* top:-1px; */
+      right:5px;
+      color:#fff3c4;
+      font-size:11px;
+      /* font-weight:950; */
+      text-shadow:-1px -1px 1px #3a1800,1px -1px 1px #3a1800,-1px 1px 1px #3a1800,1px 1px 1px #3a1800;
+    }
+    .row-result {
+      position:absolute;
+      right:112px;
+      bottom:-1px;
+      display:none;
+      font-size:9px;
+      background:rgba(12,18,27,.9);
+    }
+    .party-row.correct .row-result { display:block; color:var(--good); }
+    .party-row.wrong .row-result { display:block; color:var(--bad); }
+
+    .hud {
+      width:276px;
+      min-height:458px;
+      background:rgba(20,29,41,.96);
+    }
+    .hud-head {
+      height:32px;
+      display:flex;
+      align-items:center;
+      justify-content:flex-end;
+      border-bottom:1px solid var(--line);
+      padding:0 4px;
+    }
+    .hud-reset { height:20px; padding:0 5px; font-size:9px; }
+    .hud-grid {
+      height:384px;
+      display:grid;
+      grid-template-columns:repeat(3,92px);
+    }
+    .hud-column {
+      height:384px;
+      display:grid;
+      grid-template-rows:repeat(8,48px);
+      border-right:1px solid #405067;
+    }
+    .hud-column:last-child { border-right:0; }
+    .hud-button {
+      width:90px;
+      height:40px;
+      align-self:center;
+      justify-self:center;
+      display:grid;
+      place-items:center;
+      border:1px solid transparent;
+      border-radius:4px;
+      background:transparent;
+      padding:0;
+    }
+    .hud-button img { width:32px; height:32px; object-fit:contain; }
+    .hud-button.selected { border-color:var(--gold); background:rgba(237,195,106,.12); }
+    .hud-button:hover:not(:disabled) { border-color:var(--cyan); background:rgba(101,185,221,.10); }
+    .hud-actions {
+      min-height:80px;
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      grid-template-rows:32px 32px;
+      gap:5px;
+      padding:5px;
+    }
+    .hud-actions button { height:32px; }
+    .hud-actions .complete { background:#247342; border-color:#67bd7e; }
+    .hud-actions .previous { grid-column:1; grid-row:2; }
+    .hud-actions .next { grid-column:2; grid-row:2; background:#1f5c7a; border-color:#60b2d7; }
+    @media(max-width:900px) {
+      .wrap { padding:10px; }
+      .practice { grid-template-columns:minmax(540px,1fr) 276px; }
+      .progress { grid-template-columns:repeat(3,minmax(0,1fr)); }
+      .phase-tab { padding:6px; }
+    }
+    @media(max-width:720px) {
+      header { padding:8px 10px; }
+      h1 { font-size:16px; }
+      .wrap { overflow-x:auto; }
+      .toolbar { flex-wrap:wrap; }
+      #status { flex-basis:100%; margin-left:0; }
+      .practice { min-width:850px; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>TOP P5 징맨 연습장</h1>
+    <div class="sub">상단 탭에서 시작 페이즈 선택 · 정답 후 다음 페이즈로 연속 진행</div>
+  </div>
+  <button id="resetBtn" class="reset" type="button" title="진행 기록을 지우고 시그마부터 새 연습을 시작합니다">처음부터</button>
+</header>
+<main class="wrap">
+  <div id="practiceView">
+    <div class="progress" id="progress"></div>
+
+    <div class="toolbar">
+      <span class="toolbar-label">현재 페이즈 재배정</span>
+      <button id="keepDynamisBtn" class="primary" type="button">↻ Dynamis 유지</button>
+      <button id="rerollBtn" class="reroll-all" type="button">⟳ 완전 재배정</button>
+      <span id="status">시그마 페이즈 연습 대기 중</span>
+    </div>
+
+    <div class="practice">
+      <section class="party">
+        <div class="party-head">
+          <span>역할</span><span>파티원</span><span>징</span><span>디버프</span>
+        </div>
+        <div id="partyList"></div>
+      </section>
+
+      <section class="hud" id="hud">
+        <div class="hud-head">
+        </div>
+        <div class="hud-grid" id="hudGrid"></div>
+        <div class="hud-actions">
+          <button id="clearBtn" type="button">취소</button>
+          <button id="completeBtn" class="complete" type="button">완료</button>
+          <button id="previousBtn" class="previous" type="button" hidden>이전</button>
+          <button id="nextBtn" class="next" type="button">다음</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script>
+  const phases=[{id:"sigma",title:"시그마"},{id:"omega1",title:"오메가 1st"},{id:"omega2",title:"오메가 2nd"}];
+  const names=["P1","P2","P3","P4","P5","P6","P7","P8"];
+  const roles=[
+    {code:"MT",icon:"1_0"},
+    {code:"ST",icon:"1_0"},
+    {code:"MH",icon:"2_0"},
+    {code:"SH",icon:"2_0"},
+    {code:"D1",icon:"3_1_0"},
+    {code:"D2",icon:"3_1_0"},
+    {code:"D3",icon:"3_2_0"},
+    {code:"D4",icon:"3_3_0"}
+  ];
+  const icons={
+    near:"https://v2.xivapi.com/api/asset/ui/icon/215000/215141_hr1.tex?format=png",
+    distant:"https://v2.xivapi.com/api/asset/ui/icon/215000/215142_hr1.tex?format=png",
+    dynamis:"https://v2.xivapi.com/api/asset/ui/icon/219000/219657_hr1.tex?format=png",
+    dice1:"https://v2.xivapi.com/api/asset/ui/icon/215000/215401_hr1.tex?format=png",
+    dice2:"https://v2.xivapi.com/api/asset/ui/icon/215000/215402_hr1.tex?format=png",
+    ban:"https://v2.xivapi.com/api/asset/ui/icon/061000/061221_hr1.tex?format=png",
+    chain:"https://v2.xivapi.com/api/asset/ui/icon/061000/061211_hr1.tex?format=png"
+  };
+  const attackIcons=["",...[
+    "061201","061202","061203","061204","061205","061206","061207","061208"
+  ].map(id=>`https://v2.xivapi.com/api/asset/ui/icon/061000/${id}_hr1.tex?format=png`)];
+  const banIcons=["",...[
+    "061221","061222"
+  ].map(id=>`https://v2.xivapi.com/api/asset/ui/icon/061000/${id}_hr1.tex?format=png`)];
+  const chainIcons=["",...[
+    "061211","061212","061213"
+  ].map(id=>`https://v2.xivapi.com/api/asset/ui/icon/061000/${id}_hr1.tex?format=png`)];
+
+  let currentPhase=0, answers={}, selections={}, checked={}, lockedRows={}, passed={}, stackAfter={}, phaseOrigin={};
+
+  function shuffle(values){
+    const copy=[...values];
+    for(let i=copy.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [copy[i],copy[j]]=[copy[j],copy[i]];
+    }
+    return copy;
+  }
+
+  function makePattern(dynamisByPlayer){
+    const sigmaHello=shuffle([0,1,2,3,4,5,6,7]).slice(0,2);
+    const sigmaDynamis=dynamisByPlayer
+      ?[0,1,2,3,4,5,6,7].filter(player=>dynamisByPlayer[player]===1)
+      :shuffle([0,1,2,3,4,5,6,7]).slice(0,6);
+    const sigmaPlayers={};
+    for(let i=0;i<8;i++) sigmaPlayers[i]={dynamis:sigmaDynamis.includes(i)?1:0,dice1:false,dice2:false,distance:sigmaHello.includes(i)?(sigmaHello[0]===i?"near":"distant"):null};
+
+    const sigmaChains=shuffle(sigmaDynamis.filter(i=>!sigmaHello.includes(i))).slice(0,3);
+    const sigmaBans=shuffle(sigmaHello).slice(0,2);
+    const sigmaAttackPool=[0,1,2,3,4,5,6,7].filter(i=>
+      !sigmaHello.includes(i)&&
+      !sigmaChains.includes(i)
+    );
+    const sigmaAttacks={};
+    shuffle(sigmaAttackPool).slice(0,3).forEach((p,i)=>sigmaAttacks[p]=i+1);
+    const sigma={bans:sigmaBans,chains:sigmaChains,attacks:sigmaAttacks,players:sigmaPlayers};
+
+    return {sigma};
+  }
+
+  function makeOmega1(playersAfterSigma){
+    const playerIds=Object.keys(playersAfterSigma).map(Number);
+    const dicePlayers=shuffle(playerIds.filter(player=>playersAfterSigma[player].dynamis===2));
+    const dice1=dicePlayers.slice(0,2);
+    const dice2=dicePlayers.slice(2,4);
+    const players={};
+    for(const player of playerIds){
+      const isDice1=dice1.includes(player),isDice2=dice2.includes(player);
+      players[player]={
+        ...playersAfterSigma[player],
+        dice1:isDice1,
+        dice2:isDice2,
+        distance:isDice1?(dice1[0]===player?"near":"distant"):isDice2?(dice2[0]===player?"near":"distant"):null
+      };
+    }
+
+    const attackPool=playerIds.filter(player=>!dice1.includes(player)&&!dice2.includes(player));
+    const attacks={};
+    shuffle(attackPool).forEach((player,index)=>attacks[player]=index+1);
+    return {bans:dice1,chains:shuffle(dice2),attacks,players};
+  }
+
+  function makeOmega2(playersAfterOmega1){
+    const playerIds=Object.keys(playersAfterOmega1).map(Number);
+    const players=Object.fromEntries(playerIds.map(player=>{
+      const status=playersAfterOmega1[player];
+      return [player,{...status,dice1:false,distance:status.dice2?status.distance:null}];
+    }));
+    const bans=playerIds.filter(player=>players[player].dice2);
+    const chains=shuffle(playerIds.filter(player=>!bans.includes(player)&&players[player].dynamis===3));
+    const attackPool=playerIds.filter(player=>!bans.includes(player)&&!chains.includes(player));
+    const attacks={};
+    shuffle(attackPool).forEach((player,index)=>attacks[player]=index+1);
+    return {bans,chains,attacks,players};
+  }
+
+  function makeRandomOmega1(){
+    const playerIds=[0,1,2,3,4,5,6,7];
+    const oneStack=shuffle(playerIds).slice(0,4);
+    const players=Object.fromEntries(playerIds.map(player=>[
+      player,{dynamis:oneStack.includes(player)?1:2}
+    ]));
+    return makeOmega1(players);
+  }
+
+  function makeRandomOmega2(){
+    const playerIds=[0,1,2,3,4,5,6,7];
+    const threeStack=shuffle(playerIds).slice(0,2);
+    const twoStack=playerIds.filter(player=>!threeStack.includes(player));
+    const dice2=shuffle(twoStack).slice(0,2);
+    const players=Object.fromEntries(playerIds.map(player=>{
+      const isDice2=dice2.includes(player);
+      return [player,{
+        dynamis:threeStack.includes(player)?3:2,
+        dice1:false,
+        dice2:isDice2,
+        distance:isDice2?(dice2[0]===player?"near":"distant"):null
+      }];
+    }));
+    return makeOmega2(players);
+  }
+
+  function makeOmega2WithDynamis(playersWithDynamis){
+    const playerIds=Object.keys(playersWithDynamis).map(Number);
+    const dice2=shuffle(playerIds.filter(player=>playersWithDynamis[player].dynamis===2)).slice(0,2);
+    const players=Object.fromEntries(playerIds.map(player=>{
+      const isDice2=dice2.includes(player);
+      return [player,{
+        ...playersWithDynamis[player],
+        dice1:false,
+        dice2:isDice2,
+        distance:isDice2?(dice2[0]===player?"near":"distant"):null
+      }];
+    }));
+    return makeOmega2(players);
+  }
+
+  function incrementDynamis(players,excludedPlayers){
+    const excluded=new Set(excludedPlayers);
+    return Object.fromEntries(Object.entries(players).map(([player,status])=>[
+      player,
+      {...status,dynamis:Math.min(3,status.dynamis+(excluded.has(Number(player))?0:1))}
+    ]));
+  }
+
+  function emptySelection(){return {bans:[],chains:[],attacks:{}};}
+
+  function resetPhaseState(phase){
+    selections[phase]=emptySelection();
+    checked[phase]=false;
+    lockedRows[phase]=[];
+    passed[phase]=false;
+    delete stackAfter[phase];
+  }
+
+  function resetRun(){
+    answers=makePattern();
+    selections={sigma:emptySelection(),omega1:emptySelection(),omega2:emptySelection()};
+    checked={sigma:false,omega1:false,omega2:false};
+    lockedRows={sigma:[],omega1:[],omega2:[]};
+    passed={sigma:false,omega1:false,omega2:false};
+    stackAfter={};
+    phaseOrigin={sigma:"initial",omega1:null,omega2:null};
+  }
+
+  function createRandomPhase(phase){
+    answers[phase]=phase==="omega1"?makeRandomOmega1():makeRandomOmega2();
+    phaseOrigin[phase]="random";
+    resetPhaseState(phase);
+  }
+
+  function selectPhase(index){
+    const phase=phases[index].id;
+    if(!answers[phase])createRandomPhase(phase);
+    currentPhase=index;
+    render();
+  }
+
+  function rerollCurrentPhase(keepDynamis){
+    const phase=phases[currentPhase].id;
+    const players=answers[phase].players;
+    if(phase==="sigma"){
+      const dynamis=keepDynamis
+        ?Object.fromEntries(Object.entries(players).map(([player,status])=>[player,status.dynamis]))
+        :null;
+      answers.sigma=makePattern(dynamis).sigma;
+      phaseOrigin.sigma="initial";
+    }else if(phase==="omega1"){
+      answers.omega1=keepDynamis?makeOmega1(players):makeRandomOmega1();
+      if(!keepDynamis)phaseOrigin.omega1="random";
+    }else{
+      answers.omega2=keepDynamis?makeOmega2WithDynamis(players):makeRandomOmega2();
+      if(!keepDynamis)phaseOrigin.omega2="random";
+    }
+
+    resetPhaseState(phase);
+    for(let i=currentPhase+1;i<phases.length;i++){
+      const downstream=phases[i].id;
+      delete answers[downstream];
+      phaseOrigin[downstream]=null;
+      resetPhaseState(downstream);
+    }
+    render();
+    document.getElementById("status").textContent=keepDynamis
+      ?"Dynamis 유지 · 현재 페이즈 기믹을 재배정했습니다"
+      :"현재 페이즈를 완전 재배정했습니다";
+  }
+
+  function renderProgress(){
+    document.getElementById("progress").innerHTML=phases.map((p,i)=>`
+      <button type="button" class="phase-tab ${i===currentPhase?"active":""} ${passed[p.id]?"done":""}" data-phase="${i}" aria-current="${i===currentPhase?"step":"false"}">
+        <b>${p.title}</b><span>${passed[p.id]?"✓ 완료":i===currentPhase?"● 현재 페이즈":"○ 선택 가능"}</span>
+      </button>`).join("");
+    document.querySelectorAll("[data-phase]").forEach(b=>b.onclick=()=>selectPhase(Number(b.dataset.phase)));
+  }
+
+  function markerFor(i,selection){
+    const banIndex=selection.bans.indexOf(i)+1;
+    if(banIndex)return {kind:"ban",icon:banIcons[banIndex],number:banIndex};
+    const chainIndex=selection.chains.indexOf(i)+1;
+    if(chainIndex)return {kind:"chain",icon:chainIcons[chainIndex],number:chainIndex};
+    if(selection.attacks[i])return {kind:"attack",icon:attackIcons[selection.attacks[i]]};
+    return null;
+  }
+
+  function samePlayers(selected,expected){
+    return selected.length===expected.length&&new Set(selected).size===selected.length&&expected.every(player=>selected.includes(player));
+  }
+
+  function hasSequentialAttacks(selection,min,max){
+    const numbers=Object.values(selection.attacks).sort((a,b)=>a-b);
+    return numbers.length>=min&&numbers.length<=max&&numbers.every((number,index)=>number===index+1);
+  }
+
+  function isCorrectSelection(phase,players,selection){
+    const playerIds=Object.keys(players).map(Number);
+    const attackPlayers=Object.keys(selection.attacks).map(Number);
+    const allMarkers=[...selection.bans,...selection.chains,...attackPlayers];
+    if(new Set(allMarkers).size!==allMarkers.length)return false;
+
+    if(phase==="sigma"){
+      const helloWorld=playerIds.filter(player=>players[player].distance!==null);
+      const remaining=playerIds.filter(player=>!helloWorld.includes(player)&&!selection.chains.includes(player));
+      const bansOk=selection.bans.length<=2&&selection.bans.every(player=>helloWorld.includes(player));
+      return bansOk&&
+        selection.chains.length===3&&selection.chains.every(player=>players[player].dynamis===1)&&
+        samePlayers(attackPlayers,remaining)&&hasSequentialAttacks(selection,3,3);
+    }
+
+    if(phase==="omega1"){
+      const dice1=playerIds.filter(player=>players[player].dice1);
+      const bansOk=selection.bans.length<=2&&selection.bans.every(player=>dice1.includes(player));
+      const priorityChains=playerIds.filter(player=>players[player].dice2);
+      const selectedPriorityChains=selection.chains.filter(player=>priorityChains.includes(player));
+      const chainsOk=selection.chains.length===2&&
+        selectedPriorityChains.length===Math.min(2,priorityChains.length)&&
+        selection.chains.every(player=>priorityChains.includes(player)||players[player].dynamis===2);
+      const firstAttacks=Object.entries(selection.attacks)
+        .filter(([,number])=>number<=2)
+        .map(([player])=>Number(player));
+      return bansOk&&chainsOk&&
+        hasSequentialAttacks(selection,2,4)&&firstAttacks.length===2&&
+        firstAttacks.every(player=>players[player].dynamis===1);
+    }
+
+    const dice2=playerIds.filter(player=>players[player].dice2);
+    const bansOk=selection.bans.length<=2&&selection.bans.every(player=>dice2.includes(player));
+    const chainsOk=selection.chains.length===2&&selection.chains.every(player=>players[player].dynamis===3);
+    const stacksOk=playerIds.every(player=>Math.min(3,players[player].dynamis+(selection.chains.includes(player)?0:1))===3);
+    return bansOk&&chainsOk&&stacksOk&&hasSequentialAttacks(selection,2,4);
+  }
+
+  function renderParty(){
+    const phase=phases[currentPhase].id;
+    const answer=checked[phase]?answers[phase]:null;
+    const selection=selections[phase];
+    const pattern=answers[phase].players;
+    const phaseCorrect=answer?isCorrectSelection(phase,pattern,selection):false;
+    const displayedPlayers=stackAfter[phase]||pattern;
+    document.getElementById("partyList").innerHTML=names.map((name,i)=>{
+      const status=displayedPlayers[i];
+      const userMarker=markerFor(i,selection);
+      let answerMarker=null;
+      if(answer){
+        const answerBanIndex=answer.bans.indexOf(i)+1;
+        if(answerBanIndex>0)answerMarker={kind:"ban",number:answerBanIndex};
+        else if(answer.chains.includes(i))answerMarker={kind:"chain",number:answer.chains.indexOf(i)+1};
+        else if(answer.attacks[i]&&(phase==="sigma"||answer.attacks[i]<=2||selection.attacks[i]===answer.attacks[i]))answerMarker={kind:"attack",number:answer.attacks[i]};
+      }
+      let rowClass="",result="";
+      if(answer){
+        const matchesGenerated=userMarker&&answerMarker
+          ? userMarker.kind===answerMarker.kind&&(userMarker.kind==="attack"?selection.attacks[i]===answer.attacks[i]:userMarker.number===answerMarker.number)
+          : !userMarker&&!answerMarker;
+        const ok=phaseCorrect||matchesGenerated;
+        rowClass=ok?"correct":"wrong";
+        result=ok?"일치":"틀림";
+      }
+      return `
+        <div class="party-row ${rowClass} ${i===0?"self":""}" data-player="${i}">
+          <div class="party-role-icon" data-job="${roles[i].icon}" title="${roles[i].code}${i===0?" · 본인":""}" aria-label="${roles[i].code}${i===0?" · 본인 P1":""}"></div>
+          <div class="player-name"><input value="${name} - ${roles[i].code}" aria-label="${name} - ${roles[i].code}"></div>
+          <div class="marker-slot ${userMarker?"assigned":""}">${userMarker?`<img src="${userMarker.icon}" alt="">`:"-"}</div>
+          <div class="status-icons">
+            ${status.dynamis>0?`<span class="stack-icon"><img class="status-icon" src="${icons.dynamis}" alt="Dynamis ${status.dynamis}">${status.dynamis>1?`<b class="stack-count">${status.dynamis}</b>`:""}</span>`:""}
+            ${status.dice1?`<img class="status-icon" src="${icons.dice1}" alt="주사위1">`:""}
+            ${status.dice2?`<img class="status-icon" src="${icons.dice2}" alt="주사위2">`:""}
+            ${status.distance?`<img class="status-icon" src="${icons[status.distance]}" alt="${status.distance==="near"?"근거리":"원거리"}">`:""}
+          </div>
+          <div class="row-result">${result}</div>
+        </div>`;
+    }).join("");
+  }
+
+  function renderHud(){
+    const phase=phases[currentPhase].id;
+    const selection=selections[phase];
+    const columns=[
+      {kind:"ban",icon:banIcons[1]},
+      {kind:"chain",icon:chainIcons[1]},
+      {kind:"attack",icon:null}
+    ];
+    document.getElementById("hudGrid").innerHTML=columns.map(column=>`
+      <div class="hud-column">
+        ${names.map((name,i)=>{
+          let selected=false,icon=column.icon;
+          if(column.kind==="ban")selected=selection.bans.includes(i);
+          if(column.kind==="chain")selected=selection.chains.includes(i);
+          if(column.kind==="attack"){
+            selected=!!selection.attacks[i];
+            icon=attackIcons[selected?selection.attacks[i]:1];
+          }
+          let markerNumber=0;
+          if(column.kind==="ban")markerNumber=selection.bans.indexOf(i)+1;
+          if(column.kind==="chain")markerNumber=selection.chains.indexOf(i)+1;
+          if(column.kind==="ban"&&markerNumber)icon=banIcons[markerNumber];
+          if(column.kind==="chain"&&markerNumber)icon=chainIcons[markerNumber];
+          const rowLocked=(lockedRows[phase]||[]).includes(i);
+          return `<button type="button" class="hud-button ${selected?"selected":""}" ${passed[phase]||rowLocked&&!selected?"disabled":""} data-kind="${column.kind}" data-player="${i}" title="${name} ${column.kind}">
+            ${icon?`<img src="${icon}" alt="">`:""}
+          </button>`;
+        }).join("")}
+      </div>`).join("");
+    document.querySelectorAll(".hud-button").forEach(button=>button.onclick=()=>assign(button.dataset.kind,Number(button.dataset.player)));
+    document.getElementById("clearBtn").disabled=!!passed[phase];
+    document.getElementById("completeBtn").disabled=!!passed[phase];
+  }
+
+  function assign(kind,player){
+    const phase=phases[currentPhase].id;
+    if(passed[phase])return;
+    const selection=selections[phase];
+    const ownMarker=kind==="ban"
+      ? selection.bans.includes(player)
+      : kind==="chain"
+        ? selection.chains.includes(player)
+        : !!selection.attacks[player];
+    if((lockedRows[phase]||[]).includes(player)&&!ownMarker)return;
+    if(kind==="ban"){
+      if(selection.bans.includes(player)){
+        selection.bans=selection.bans.filter(p=>p!==player);
+        lockedRows[phase]=lockedRows[phase].filter(p=>p!==player);
+      }else{
+        const limit=2;
+        if(selection.bans.length<limit){
+          selection.bans.push(player);
+        }
+      }
+    }else if(kind==="chain"){
+      if(selection.chains.includes(player)){
+        selection.chains=selection.chains.filter(p=>p!==player);
+        lockedRows[phase]=lockedRows[phase].filter(p=>p!==player);
+      }else{
+        const limit=phase==="sigma"?3:2;
+        if(selection.chains.length<limit)selection.chains.push(player);
+      }
+    }else{
+      if(selection.attacks[player]){
+        const removed=selection.attacks[player];
+        delete selection.attacks[player];
+        lockedRows[phase]=lockedRows[phase].filter(p=>p!==player);
+        Object.keys(selection.attacks).forEach(p=>{if(selection.attacks[p]>removed)selection.attacks[p]--;});
+      }else{
+        const limit=phase==="sigma"?3:4;
+        if(Object.keys(selection.attacks).length<limit)selection.attacks[player]=Object.keys(selection.attacks).length+1;
+      }
+    }
+    if(selection.bans.includes(player)||selection.chains.includes(player)||selection.attacks[player]){
+      if(!lockedRows[phase].includes(player))lockedRows[phase].push(player);
+    }
+    checked[phase]=false;
+    render();
+  }
+
+  function render(){
+    renderProgress();
+    renderParty();
+    const phase=phases[currentPhase].id;
+    document.getElementById("previousBtn").hidden=currentPhase===0;
+    document.getElementById("nextBtn").hidden=currentPhase===phases.length-1||!passed[phase];
+    renderHud();
+    document.getElementById("status").textContent=phase==="sigma"
+      ?"시그마: 금지 생략 가능 · 속박 1,2,3 필수 · 공격 1,2,3 필수"
+      :"오메가 1st/2nd: 금지 생략 가능 · 속박 1,2 필수 · 공격 1,2 필수 (3,4 생략 가능)";
+  }
+
+  function check(){
+    const phase=phases[currentPhase].id;
+    if(passed[phase])return;
+    const selection=selections[phase];
+    const ok=isCorrectSelection(phase,answers[phase].players,selection);
+    checked[phase]=true;
+    lockedRows[phase]=[];
+    if(ok){
+      passed[phase]=true;
+      const excludedPlayers=phase==="sigma"?[selection.chains[0],selection.chains[2]]:selection.chains;
+      stackAfter[phase]=incrementDynamis(answers[phase].players,excludedPlayers);
+    }
+    render();
+    document.getElementById("status").textContent=ok?"정답입니다":"틀렸습니다";
+  }
+
+  function advance(){
+    const currentId=phases[currentPhase].id;
+    const nextPhase=currentPhase+1;
+    if(nextPhase>=phases.length)return;
+    const nextId=phases[nextPhase].id;
+    if(passed[currentId]&&currentId==="sigma"&&phaseOrigin.omega1!=="sigma"){
+      answers.omega1=makeOmega1(stackAfter.sigma);
+      phaseOrigin.omega1="sigma";
+      delete answers.omega2;
+      phaseOrigin.omega2=null;
+      resetPhaseState("omega1");
+      resetPhaseState("omega2");
+    }else if(passed[currentId]&&currentId==="omega1"&&phaseOrigin.omega2!=="omega1"){
+      answers.omega2=makeOmega2(stackAfter.omega1);
+      phaseOrigin.omega2="omega1";
+      resetPhaseState("omega2");
+    }
+    if(!answers[nextId])createRandomPhase(nextId);
+    currentPhase=nextPhase;
+    render();
+  }
+
+  function goPrevious(){
+    if(currentPhase===0)return;
+    currentPhase--;
+    render();
+  }
+
+  document.getElementById("resetBtn").onclick=()=>{
+    currentPhase=0;
+    resetRun();
+    render();
+    document.getElementById("status").textContent="처음부터 새 연습을 시작했습니다";
+  };
+  document.getElementById("keepDynamisBtn").onclick=()=>rerollCurrentPhase(true);
+  document.getElementById("rerollBtn").onclick=()=>rerollCurrentPhase(false);
+  document.getElementById("clearBtn").onclick=()=>{
+    const phase=phases[currentPhase].id;
+    if(passed[phase])return;
+    selections[phase]=emptySelection();
+    checked[phase]=false;
+    lockedRows[phase]=[];
+    render();
+  };
+  document.getElementById("completeBtn").onclick=check;
+  document.getElementById("previousBtn").onclick=goPrevious;
+  document.getElementById("nextBtn").onclick=advance;
+
+  resetRun();
+  render();
+</script>
+</body>
+</html>
